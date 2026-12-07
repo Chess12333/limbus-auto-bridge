@@ -29,3 +29,5 @@ desktop.ini
 _*.py
 _*.png
 _*.json
+
+dist/
