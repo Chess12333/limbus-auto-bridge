@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LIMBUS · 自动化</title>
+<style>
+  :root{--gold:#c9a84c;--gold-d:#8a7130;--bg:#08090d;--bg2:#0e1015;--line:rgba(201,168,76,.22);
+        --tx:#e8e4d9;--tx2:#a9a49a;--mu:#6d6a63;--ok:#7fc08a;--warn:#d9a441;--bad:#c0392b;--blue:#7aa8d8}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:radial-gradient(ellipse 80% 50% at 50% 0%,rgba(201,168,76,.06),transparent 70%),var(--bg);
+       color:var(--tx);font-family:"Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;font-size:14px;padding:18px 22px 40px}
+  header{display:flex;align-items:baseline;gap:12px;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:16px;flex-wrap:wrap}
+  h1{font-size:1.05rem;letter-spacing:.22em;color:var(--gold);font-weight:600}
+  .sub{font-size:.72rem;color:var(--mu);letter-spacing:.12em}
+  .sp{flex:1}
+  .pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);padding:.28rem .6rem;
+        font-size:.7rem;color:var(--tx2);background:rgba(255,255,255,.02)}
+  .pill b{color:var(--gold);font-weight:500;font-variant-numeric:tabular-nums}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--mu);display:inline-block}
+  .dot.on{background:var(--ok);box-shadow:0 0 6px var(--ok)}
+  .dot.off{background:var(--bad)}
+  .dot.warn{background:var(--warn)}
+  .grid{display:grid;grid-template-columns:350px 1fr;gap:16px;align-items:start}
+  section{border:1px solid var(--line);background:var(--bg2);padding:12px 14px}
+  h2{font-size:.76rem;letter-spacing:.16em;color:var(--gold);font-weight:500;margin-bottom:10px;
+     display:flex;align-items:center;gap:8px}
+  h2 em{font-style:normal;font-size:.6rem;color:var(--mu);letter-spacing:.1em}
+  button{font-family:inherit;font-size:.76rem;padding:.5rem .8rem;background:transparent;color:var(--tx2);
+         border:1px solid var(--line);cursor:pointer;transition:.15s;letter-spacing:.06em}
+  button:hover{color:var(--gold);border-color:var(--gold);background:rgba(201,168,76,.07)}
+  button:disabled{opacity:.35;cursor:not-allowed}
+  button.big{width:100%;padding:.7rem;margin-top:10px;border-color:var(--gold-d);color:var(--gold);font-size:.82rem}
+  button.on{color:#0a0a0a;background:var(--gold);border-color:var(--gold)}
+  .row{display:flex;gap:8px;margin-top:8px}
+  .row button{flex:1}
+  #phase{font-size:1.5rem;color:var(--gold);letter-spacing:.1em;font-variant-numeric:tabular-nums}
+  #detail{font-size:.72rem;color:var(--tx2);margin-top:6px;min-height:1.2em;border-left:2px solid var(--gold-d);padding-left:8px}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:.72rem;margin-top:10px}
+  .kv span:nth-child(odd){color:var(--mu)}
+  .kv span:nth-child(even){color:var(--tx);font-variant-numeric:tabular-nums}
+  .log{height:240px;overflow:auto;display:flex;flex-direction:column;gap:3px;font-size:.7rem;
+       font-family:ui-monospace,Consolas,monospace}
+  .lg{display:grid;grid-template-columns:4.4rem 3.4rem 1fr;gap:6px;color:var(--tx2);padding-bottom:3px;
+      border-bottom:1px solid rgba(255,255,255,.04)}
+  .lg .t{color:var(--mu)}
+  .lg .k{color:var(--mu)}
+  .lg.act .k{color:var(--gold)}
+  .lg.warn .k{color:var(--warn)}
+  .lg.error .k{color:var(--bad)}
+  .lg.cmd .k{color:var(--blue)}
+  .lg.detect .k{color:#9a8fc0}
+  table{width:100%;border-collapse:collapse;font-size:.72rem}
+  th,td{text-align:left;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05)}
+  th{color:var(--mu);font-weight:400;font-size:.64rem;letter-spacing:.08em}
+  td.s{font-variant-numeric:tabular-nums;text-align:right;width:56px}
+  tr.hit td.s{color:var(--ok)}
+  #shotWrap{margin-top:10px;border:1px solid var(--line);background:#000}
+  #shot{width:100%;display:block}
+  .hint{font-size:.66rem;color:var(--mu);line-height:1.7;margin-top:10px}
+  .field{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:.72rem;color:var(--tx2)}
+  .field input[type=number]{width:64px;background:#0c0d11;border:1px solid var(--line);color:var(--tx);
+        padding:.3rem .4rem;font-family:inherit;font-size:.72rem}
+  .field input[type=checkbox]{accent-color:var(--gold)}
+</style>
+</head>
+<body>
+<header>
+  <h1>AUTO</h1><span class="sub">LIMBUS · 自动化桥</span>
+  <span class="sp"></span>
+  <span class="pill"><i class="dot" id="dConn"></i>桥 <b id="tConn">连接中</b></span>
+  <span class="pill"><i class="dot" id="dEng"></i>引擎 <b id="tEng">停</b></span>
+  <span class="pill"><i class="dot" id="dMem"></i>内存 <b id="tMem">—</b></span>
+  <span class="pill">回合 <b id="tTurn">0</b></span>
+  <span class="pill">页面 <b id="tPages">—</b></span>
+  <a class="pill" href="/site/limbus-lottery.html" target="_blank">显示页 ↗</a>
+  <a class="pill" href="/site/limbus-control.html" target="_blank">控制台 ↗</a>
+  <span class="pill">动作 <b id="tAct">0</b></span>
+  <span class="pill">帧 <b id="tFrame">0</b></span>
+</header>
+
+<div class="grid">
+  <div>
+    <section>
+      <h2>战斗<em>BATTLE</em></h2>
+      <div class="row">
+        <button id="btnBattleOn">▶ P+Enter 开打</button>
+        <button id="btnBattleOff">■ 停</button>
+      </div>
+      <div class="row">
+        <button id="btnDefend">本回合守备</button>
+        <button id="btnDefendAll">守备模式</button>
+      </div>
+      <div class="field">
+        <label>回合间隔</label>
+        <input type="number" id="turnMs" min="800" step="100" value="2500">
+        <span style="color:var(--mu)">ms</span>
+      </div>
+      <div class="field">
+        <label><input type="checkbox" id="firstDefend"> 第一回合全员守备</label>
+      </div>
+      <div class="field">
+        <label>每 N 回合守备一次</label>
+        <input type="number" id="defendN" min="0" value="0">
+      </div>
+      <div class="row"><button id="btnSaveStrategy">保存策略</button></div>
+      <div class="hint">
+        P+Enter 是 AALC 的常规打法：P 自动指派技能，Enter 开打。<br>
+        守备按 config.json 里 defend 段的坐标逐个罪人点技能栏再选守备卡。
+      </div>
+    </section>
+
+    <section style="margin-top:14px">
+      <h2>结算<em>SETTLE</em></h2>
+      <div class="field">
+        <label><input type="checkbox" id="autoJudge" checked> 战斗结束自动判定</label>
+      </div>
+      <div class="field">
+        <label>我方赢算</label>
+        <select id="winSide" style="background:#0c0d11;border:1px solid var(--line);color:var(--tx);padding:.3rem;font-family:inherit;font-size:.72rem">
+          <option value="A">A 队胜</option>
+          <option value="B">B 队胜</option>
+        </select>
+      </div>
+      <div class="row"><button id="btnSaveSettle">保存结算设置</button></div>
+      <div class="hint">
+        判据只认内存插件：isWin 变 true 判我方赢，战斗结束没赢判负。<br>
+        内存不可用时不动手，绝不瞎猜。
+      </div>
+    </section>
+
+    <section style="margin-top:14px">
+      <h2>叠层<em>OVERLAY</em></h2>
+      <div class="row">
+        <button id="btnOvShow">显示</button>
+        <button id="btnOvHide">淡出（透明）</button>
+      </div>
+      <div class="hint">
+        控制所有接了 overlay.js 的页面（OBS 浏览器源）。<br>
+        战斗开始自动淡出，胜负判定后自动淡入。
+      </div>
+    </section>
+
+    <section style="margin-top:14px">
+      <h2>引擎<em>ENGINE</em></h2>
+      <div id="phase">idle</div>
+      <div id="detail">等待连接…</div>
+      <div class="kv">
+        <span>状态</span><span id="kvRun">—</span>
+        <span>循环</span><span id="kvCycle">—</span>
+      </div>
+      <button class="big" id="btnStart">◆ 启动引擎 ◆</button>
+      <div class="row">
+        <button id="btnStop">停止</button>
+        <button id="btnShot">抓一帧</button>
+      </div>
+      <div class="row">
+        <button id="btnReload">重载配置</button>
+        <button id="btnTest">测模板</button>
+      </div>
+      <div class="row">
+        <button id="btnFlowArena">进 PvP Arena</button>
+        <button id="btnFlowBattle">开始战斗</button>
+      </div>
+    </section>
+
+    <section style="margin-top:14px">
+      <h2>联动<em>LINK</em></h2>
+      <div class="row">
+        <button data-cmd="draw">抽人</button>
+        <button data-cmd="judge">A 胜</button>
+        <button data-cmd="abandon">放弃</button>
+      </div>
+      <div class="row">
+        <button data-scene="draw">切抽人场景</button>
+        <button data-scene="battle">切战斗场景</button>
+      </div>
+      <div class="hint">
+        命令同时投给引擎和所有连着的页面（控制台 / 显示页）。
+      </div>
+    </section>
+  </div>
+
+  <div>
+    <section>
+      <h2>画面<em>FRAME</em></h2>
+      <div id="shotWrap"><img id="shot" alt="frame"></div>
+    </section>
+
+    <section style="margin-top:14px">
+      <h2>模板<em>TEMPLATES</em></h2>
+      <table id="tbl">
+        <thead><tr><th>模板</th><th class="s">分数</th><th>位置</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section style="margin-top:14px">
+      <h2>日志<em>LOG</em></h2>
+      <div class="log" id="log"></div>
+    </section>
+  </div>
+</div>
+
+<script>
+/* 直接双击 html（file://）时 location.origin 是 "null"，不能拿它拼地址 */
+var HOST = (location.protocol === 'http:' || location.protocol === 'https:')
+         ? location.origin
+         : 'http://127.0.0.1:8787';
+var $ = function(id){ return document.getElementById(id) };
+var ES = null, CONNECTED = false, TPL = {};
+
+function ts(t){
+  var d = new Date(t*1000);
+  return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':'+String(d.getSeconds()).padStart(2,'0');
+}
+function log(kind, msg, t){
+  var el = document.createElement('div');
+  el.className = 'lg ' + (kind||'');
+  el.innerHTML = '<span class="t">'+ts(t||Date.now()/1000)+'</span><span class="k">'+kind+'</span><span>'+msg+'</span>';
+  var box = $('log');
+  box.appendChild(el);
+  while(box.children.length > 300) box.removeChild(box.firstChild);
+  box.scrollTop = box.scrollHeight;
+}
+function esc(s){ return String(s).replace(/[<>&]/g, function(c){ return {'<':'&lt;','>':'&gt;','&':'&amp;'}[c] }) }
+
+function renderTpl(){
+  var tb = $('tbl').querySelector('tbody');
+  var names = Object.keys(TPL).sort();
+  if(!names.length) return;
+  tb.innerHTML = names.map(function(n){
+    var h = TPL[n], hit = h.box ? 'hit' : '';
+    return '<tr class="'+hit+'"><td>'+esc(n)+'</td><td class="s">'+(h.score||0).toFixed(3)+'</td><td>'+
+      (h.box ? '('+h.box[0]+','+h.box[1]+') '+h.box[2]+'x'+h.box[3] : '—')+'</td></tr>';
+  }).join('');
+}
+
+function applyState(s){
+  if(!s) return;
+  $('phase').textContent = s.phase || 'idle';
+  $('detail').textContent = s.detail || '';
+  $('tTurn').textContent = s.turn || 0;
+  var pg = s.pages || [];
+  $('tPages').textContent = pg.length ? pg.join(' + ') : '无';
+  var tp = $('tPages');
+  tp.style.color = pg.indexOf('lottery') >= 0 ? '' : '#d9a441';
+  $('tAct').textContent = s.actions || 0;
+  $('tFrame').textContent = s.frames || 0;
+  var on = !!s.running;
+  $('tEng').textContent = on ? '跑' : '停';
+  $('dEng').className = 'dot ' + (on ? 'on' : 'off');
+  $('btnStart').disabled = on;
+  $('btnStop').disabled = !on;
+  $('kvRun').textContent = on ? '运行中' : '停止';
+  if (s.game) {
+    var g = s.game;
+    $('tMem').textContent = g.available ? ((g.phase || '-') + ' / ' + (g.units || 0) + 'u') : '离线';
+    $('dMem').className = 'dot ' + (g.available ? (g.hasBattle ? 'on' : 'warn') : 'off');
+  }
+  if(s.cycle) $('kvCycle').textContent = s.cycle;
+}
+
+function announcePanel(){
+  try {
+    fetch(HOST + '/hello', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({page:'panel'})}).catch(function(){});
+  } catch(e){}
+}
+
+function connect(){
+  announcePanel();
+  setInterval(announcePanel, 30000);
+  if(ES) ES.close();
+  console.log('[limbus-auto] bridge =', HOST);
+  ES = new EventSource(HOST + '/events');
+  ES.onopen = function(){ CONNECTED = true; $('dConn').className='dot on'; $('tConn').textContent='已连' };
+  ES.onerror = function(){ CONNECTED = false; $('dConn').className='dot off'; $('tConn').textContent='断开' };
+  ES.onmessage = function(ev){
+    var item; try{ item = JSON.parse(ev.data) }catch(e){ return }
+    if(item.kind === 'state'){ applyState(item.data); if(item.data.cycle) $('kvCycle').textContent = item.data.cycle }
+    else if(item.kind === 'log') log(item.data.level, item.data.msg, item.ts);
+    else if(item.kind === 'detect'){
+      TPL[item.data.template] = {score: item.data.score, box: item.data.box};
+      renderTpl();
+      log('detect', item.data.template + ' -> ' + (item.data.score||0).toFixed(3) + ' ' + JSON.stringify(item.data.box||null), item.ts);
+    }
+    else if(item.kind === 'cmd') log('cmd', '页面命令 ' + item.data.type, item.ts);
+    else if(item.kind === 'result') log('act', '战报 ' + JSON.stringify(item.data).slice(0,120), item.ts);
+  };
+}
+
+function post(type, payload){
+  return fetch(HOST + '/cmd', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({type:type, payload: payload||{}})})
+    .then(function(r){ return r.json() })
+    .catch(function(e){
+      CONNECTED = false;
+      $('dConn').className = 'dot off';
+      $('tConn').textContent = '断开';
+      log('error', '连不上桥（127.0.0.1 上的服务没起来）。先运行 start_bridge.py');
+      return null;
+    });
+}
+
+$('btnFlowArena').onclick = function(){ post('flow', {name:'arena'}); log('act','执行流程：进 Arena') };
+$('btnFlowBattle').onclick = function(){ post('flow', {name:'startBattle'}); log('act','执行流程：开始战斗') };
+$('btnSaveSettle').onclick = function(){
+  post('setConfig', {
+    'settle.autoJudge': $('autoJudge').checked,
+    'settle.playerWinSide': $('winSide').value
+  });
+  log('act','结算设置已保存：自动判定=' + ($('autoJudge').checked ? '开' : '关') + '，我方赢算 ' + $('winSide').value);
+};
+$('btnOvShow').onclick = function(){ post('overlay', {mode:'show'}) };
+$('btnOvHide').onclick = function(){ post('overlay', {mode:'hide'}) };
+$('btnStart').onclick = function(){ post('start') };
+$('btnStop').onclick = function(){ post('stop') };
+$('btnReload').onclick = function(){ post('reload') };
+$('btnShot').onclick = function(){ $('shot').src = HOST + '/shot?t=' + Date.now() };
+$('btnTest').onclick = function(){ TPL = {}; post('detectAll'); log('info','模板测试已发起') };
+$('btnBattleOn').onclick = function(){ post('battleStart'); log('act','P+Enter 开打') };
+$('btnBattleOff').onclick = function(){ post('battleStop') };
+$('btnDefend').onclick = function(){ post('defend'); log('act','下一回合：守备') };
+$('btnDefendAll').onclick = function(){
+  post('defendAll');
+  var b = $('btnDefendAll');
+  b.classList.toggle('on');
+  log('act', b.classList.contains('on') ? '守备模式：开' : '守备模式：关');
+};
+$('btnSaveStrategy').onclick = function(){
+  post('setConfig', {
+    'loop.turnIntervalMs': +$('turnMs').value || 2500,
+    'strategy.firstTurnDefend': $('firstDefend').checked,
+    'strategy.defendEveryNTurns': +$('defendN').value || 0
+  });
+  log('act','策略已保存');
+};
+
+var cmds = document.querySelectorAll('[data-cmd]');
+for(var i=0;i<cmds.length;i++){ (function(b){ b.onclick = function(){ post(b.getAttribute('data-cmd'), {}) } })(cmds[i]) }
+var scenes = document.querySelectorAll('[data-scene]');
+for(var j=0;j<scenes.length;j++){ (function(b){ b.onclick = function(){ post('scene', {scene: b.getAttribute('data-scene')}) } })(scenes[j]) }
+
+setInterval(function(){ if(CONNECTED) $('shot').src = HOST + '/shot?t=' + Date.now() }, 2500);
+
+connect();
+fetch(HOST + '/state').then(function(r){ return r.json() }).then(function(j){
+  applyState(j.state);
+  (j.events||[]).slice(-40).forEach(function(it){ if(it.kind==='log') log(it.data.level, it.data.msg, it.ts) });
+}).catch(function(){});
+</script>
+</body>
+</html>

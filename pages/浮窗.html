@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LIMBUS 浮窗 · 战绩 / 观众预测</title>
+<style>
+:root{
+  --gold:#c9a84c; --gold-l:#ffe6a8; --tx:#eceae2; --tx2:#a9a49a; --mu:#6d6a63;
+  --blue:#5b93dd; --red:#c9453f; --ok:#8fd08a; --bad:#e08a8a;
+  --font:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;background:transparent;font-family:var(--font);color:var(--tx);
+  display:flex;align-items:center;justify-content:center;padding:10px;
+  -webkit-font-smoothing:antialiased;
+}
+/* 预览用（?bg=1 才给深色底，OBS 里保持透明） */
+body.solid{background:radial-gradient(120% 100% at 50% 0%,#141a24,#08090d 70%)}
+
+.fw{
+  position:relative;width:100%;max-width:470px;overflow:hidden;border-radius:6px;
+  background:linear-gradient(165deg,rgba(24,22,18,.93),rgba(10,10,13,.95));
+  border:1px solid rgba(201,168,76,.38);
+  box-shadow:0 18px 44px rgba(0,0,0,.55),inset 0 0 42px rgba(201,168,76,.07);
+}
+.fw::before{content:"";position:absolute;left:-1px;top:-1px;width:16px;height:16px;
+  border-left:2px solid rgba(201,168,76,.85);border-top:2px solid rgba(201,168,76,.85);border-radius:5px 0 0 0;pointer-events:none}
+.fw::after{content:"";position:absolute;right:-1px;bottom:-1px;width:16px;height:16px;
+  border-right:2px solid rgba(201,168,76,.85);border-bottom:2px solid rgba(201,168,76,.85);border-radius:0 0 5px 0;pointer-events:none}
+
+/* ── 无对阵时整块隐藏；有对阵才从上往下渐出 ── */
+.fw{opacity:0;visibility:hidden}
+body.live .fw{opacity:1;visibility:visible}
+.fw.reveal{animation:fwReveal 1.15s cubic-bezier(.25,.72,.25,1) both}
+@keyframes fwReveal{
+  0%{opacity:0;clip-path:inset(0 0 100% 0)}
+  22%{opacity:1}
+  100%{opacity:1;clip-path:inset(0 0 0 0)}
+}
+.fw.reveal .top{animation:fwRow .55s cubic-bezier(.2,.85,.2,1) .16s both}
+.fw.reveal .sl.on{animation:fwRow .6s cubic-bezier(.2,.85,.2,1) .38s both}
+.fw.reveal .dots{animation:fwRow .55s cubic-bezier(.2,.85,.2,1) .62s both}
+@keyframes fwRow{0%{opacity:0;transform:translateY(-12px)}100%{opacity:1;transform:none}}
+/* 退场：跟入场相反，从下往上收回去（同时淡出，不硬切） */
+.fw.out{animation:fwOut .42s cubic-bezier(.45,.05,.7,.3) both}
+@keyframes fwOut{
+  0%{opacity:1;clip-path:inset(0 0 0 0);transform:translateY(0)}
+  55%{opacity:.55}
+  100%{opacity:0;clip-path:inset(0 0 100% 0);transform:translateY(-10px)}
+}
+/* 播报进度条：一屏走完换下一屏 */
+.prog{height:2px;background:rgba(255,255,255,.06);overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,rgba(201,168,76,0),rgba(255,230,168,.95))}
+
+/* ── 顶部对阵条 ── */
+.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:.5rem;
+  padding:.62rem .85rem;border-bottom:1px solid rgba(201,168,76,.2);
+  background:linear-gradient(90deg,rgba(91,147,221,.16),rgba(0,0,0,0) 42%,rgba(0,0,0,0) 58%,rgba(201,69,63,.16))}
+.side{display:flex;align-items:center;gap:.42rem;font-size:.82rem;font-weight:800;letter-spacing:.16em;white-space:nowrap;overflow:hidden}
+.side.a{color:#a9cbf2;justify-content:flex-start}
+.side.b{color:#f2aaaa;justify-content:flex-end}
+.side i{width:8px;height:8px;border-radius:50%;flex:none}
+.side.a i{background:var(--blue);box-shadow:0 0 9px rgba(91,147,221,.9)}
+.side.b i{background:var(--red);box-shadow:0 0 9px rgba(201,69,63,.9)}
+.side em{font-style:normal;font-size:.72rem;letter-spacing:.02em;color:rgba(255,244,214,.62);font-variant-numeric:tabular-nums}
+.vsx{font-size:.8rem;font-weight:900;letter-spacing:.1em;color:rgba(201,168,76,.9)}
+
+/* ── 舞台（轮播） ── */
+.stage{position:relative;height:196px}
+.sl{position:absolute;inset:0;padding:.7rem .85rem .5rem;display:flex;flex-direction:column;justify-content:center;gap:.45rem;
+  opacity:0;transform:translateY(8px);transition:opacity .42s ease,transform .42s ease;pointer-events:none}
+.sl.on{opacity:1;transform:none}
+.sh{display:flex;align-items:baseline;gap:.45rem;font-size:.86rem;letter-spacing:.06em;color:var(--tx)}
+.sh b{font-weight:800}
+.sh .tag{font-size:.7rem;font-weight:900;letter-spacing:.18em;padding:.1rem .5rem;border-radius:2px;border:1px solid currentColor}
+.sh .tag.a{color:#a9cbf2;border-color:rgba(91,147,221,.7);background:rgba(91,147,221,.16)}
+.sh .tag.b{color:#f2aaaa;border-color:rgba(201,69,63,.7);background:rgba(201,69,63,.16)}
+.sh .sum{margin-left:auto;font-size:.72rem;color:var(--tx2);letter-spacing:0;font-variant-numeric:tabular-nums}
+.sh .sum b{color:var(--gold-l)}
+
+/* ── 成员战绩行 ── */
+.mlist{display:flex;flex-direction:column;gap:.3rem;overflow:hidden}
+.m{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:.5rem;
+  padding:.22rem .3rem;border-radius:3px;background:rgba(255,255,255,.032);border:1px solid rgba(255,255,255,.05)}
+.m img{width:30px;height:30px;border-radius:2px;object-fit:cover;object-position:50% 16%;background:#14151b;border:1px solid rgba(201,168,76,.3)}
+.m .mi{min-width:0;display:flex;flex-direction:column;line-height:1.18}
+.m .mi .t{font-size:.66rem;color:var(--tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m .mi .n{font-size:.82rem;font-weight:700;color:var(--gold-l);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ms{display:flex;align-items:center;gap:.4rem;font-variant-numeric:tabular-nums;font-size:.74rem;color:var(--tx2);white-space:nowrap}
+.ms .w{color:var(--ok);font-weight:700}
+.ms .l{color:var(--bad);font-weight:700}
+.ms .pc{color:rgba(240,236,226,.8)}
+.ms .st{font-size:.66rem;padding:.04rem .34rem;border-radius:2px;border:1px solid rgba(201,168,76,.4);color:var(--gold-l);background:rgba(201,168,76,.14)}
+.ms .st.cold{color:#9fb0c8;border-color:rgba(159,176,200,.35);background:rgba(159,176,200,.1)}
+.ms .st.none{color:var(--mu);border-color:rgba(255,255,255,.14);background:none}
+
+/* ── 投票 ── */
+.vote{display:flex;flex-direction:column;gap:.5rem;margin-top:.15rem}
+.pct{display:flex;align-items:flex-end;justify-content:space-between;font-weight:900;line-height:1}
+.pct .pa{font-size:2.1rem;color:#9cc4f2;text-shadow:0 0 18px rgba(91,147,221,.5)}
+.pct .pb{font-size:2.1rem;color:#f2aaaa;text-shadow:0 0 18px rgba(201,69,63,.5)}
+.pct .pa small,.pct .pb small{font-size:.9rem;opacity:.75;margin-left:.1em}
+.vbar{position:relative;height:16px;border-radius:3px;overflow:hidden;display:flex;
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.09)}
+.vbar i{height:100%;transition:width .55s cubic-bezier(.3,.8,.2,1)}
+.vbar .fa{background:linear-gradient(180deg,#7fb0ea,#3f6fb5)}
+.vbar .fb{background:linear-gradient(180deg,#e2716b,#9c2d28)}
+.vbar .mid{position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:rgba(255,255,255,.35)}
+.vfoot{display:flex;align-items:center;justify-content:space-between;font-size:.7rem;color:var(--tx2);font-variant-numeric:tabular-nums}
+.vfoot .lead{color:var(--gold-l);font-weight:700;letter-spacing:.08em}
+
+/* ── 弹幕投票者（头像 + 名字 + 1）── */
+/* 观众票：不放进面板，做成从两侧飞出来、撞面板底边的胶囊 */
+.fvb{position:absolute;left:0;top:0;z-index:9;display:inline-flex;align-items:center;gap:.4rem;
+  padding:.2rem .55rem .2rem .25rem;border-radius:99px;white-space:nowrap;pointer-events:none;
+  background:rgba(9,9,13,.82);border:1px solid rgba(255,255,255,.16);
+  font-size:.72rem;color:#eae7dd;will-change:transform;backface-visibility:hidden}
+.fvb img{width:16px;height:16px;border-radius:50%;object-fit:cover;background:#1b1d24;flex:none}
+.fvb b{font-weight:600;max-width:7em;overflow:hidden;text-overflow:ellipsis}
+.fvb em{font-style:normal;font-weight:800;font-variant-numeric:tabular-nums}
+.fvb.a{border-color:rgba(91,147,221,.75);box-shadow:0 0 14px rgba(91,147,221,.4)}
+.fvb.a em{color:#9cc4f2}
+.fvb.b{border-color:rgba(201,69,63,.75);box-shadow:0 0 14px rgba(201,69,63,.4)}
+.fvb.b em{color:#f2aaaa}
+.fvb.hit{animation:fvbHit .36s ease-out both}
+@keyframes fvbHit{
+  0%{opacity:1;filter:brightness(1.6)}
+  100%{opacity:0;filter:brightness(2)}
+}
+/* 撞上去的瞬间面板抖一下 */
+.fw.nudge{animation:fwNudge .24s cubic-bezier(.2,1.6,.4,1)}
+@keyframes fwNudge{
+  0%{transform:translateY(0)}
+  40%{transform:translateY(-4px)}
+  100%{transform:translateY(0)}
+}
+.vmore{font-size:.68rem;color:var(--mu);margin-top:.35rem}
+
+/* ── 进度点 ── */
+.dots{display:flex;align-items:center;justify-content:center;gap:.34rem;padding:.1rem 0 .5rem}
+.dots i{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.22);transition:.3s}
+.dots i.on{background:var(--gold-l);box-shadow:0 0 8px rgba(255,230,168,.9);transform:scale(1.35)}
+
+.none{padding:.9rem .2rem;text-align:center;color:var(--mu);font-size:.78rem;letter-spacing:.08em}
+
+@media(max-width:420px){
+  .stage{height:184px}
+  .pct .pa,.pct .pb{font-size:1.75rem}
+  .m{grid-template-columns:26px minmax(0,1fr) auto}
+  .m img{width:26px;height:26px}
+}
+</style>
+</head>
+<body>
+<div class="fw" id="fw">
+  <div class="top">
+    <div class="side a"><i></i>TEAM A<em id="aElo"></em></div>
+    <div class="vsx">VS</div>
+    <div class="side b"><em id="bElo"></em>TEAM B<i></i></div>
+  </div>
+  <div class="prog"><i id="progI"></i></div>
+  <div class="stage" id="stage">
+    <div class="sl" id="slA"></div>
+    <div class="sl" id="slB"></div>
+    <div class="sl" id="slV" style="justify-content:center"></div>
+  </div>
+  <div class="dots" id="dots"><i></i><i></i><i></i></div>
+</div>
+<script>
+var CLOUD="http://127.0.0.1:8080/limbus";
+var IDENT_URL=CLOUD+"/identities.json", THUMB=CLOUD+"/thumb/w96/";
+var STATE_URL=CLOUD+"/state.json", LOG_URL=CLOUD+"/battles.json";
+var CYCLE=5000;                 /* 每屏停多久 */
+var MAX_SHOW=5;                 /* 一屏最多列几个人，多出来的用 +N 提示 */
+var IMAP={}, BATTLES=[], STATE=null, SLIDE=0;
+var DEMO=location.search.indexOf('demo=1')>=0;
+var NOPOLL=location.search.indexOf('nopoll=1')>=0;   /* 调试用：不拉云端 state */
+var TTS=false;                                    /* 语音播报已关闭（原先 ?tts=1 才开，现在彻底关） */
+var LIVE=false, LAST_SIG='', ROLL=null, REVEAL_T=null, SHOWN_AT=0, HIDING=false, OUT_T=null;
+var SHOW_STATE=null;   /* 显示用的快照：只认「VS 加载界面在」的那一份，防止另一个旧页面把状态写歪 */
+var HOLD_MS=6000;                                  /* 加载界面关了也至少再留这么久，别刚出来就闪没 */
+
+/* ══════════ 弹幕联动：读 blivechat 的 /api/chat，按弹幕里的 A / B 记票 ══════════
+   用法：浮窗.html?room=<直播间roomKey>（可选 &bc=localhost:12450 换地址）
+   规则：每条弹幕只用开头 1 个字符判断（A/B），每个账号每场只记一次，换对阵/判定后自动清零 */
+var BC_CFG=(function(){
+  var q=new URLSearchParams(location.search);
+  return {host:q.get('bc')||'localhost:12450', room:q.get('room')||'', on:q.get('bc')!=='0'};
+})();
+var BC={ws:null,state:'off',tries:0,lastTick:0};
+var DV={sig:'',A:[],B:[],seen:{},n:0};
+function dvReset(sig){ DV={sig:sig||'',A:[],B:[],seen:{},n:0} }
+function dvSide(text){
+  var t=String(text==null?'':text).replace(/[\s　]/g,'');
+  if(!t||t.length>8) return '';                    /* 太长的一律当成聊天，不记票 */
+  var c=t.charAt(0);
+  if(/[AaＡａ]/.test(c)) return 'A';
+  if(/[BbＢｂ]/.test(c)) return 'B';
+  return '';
+}
+function dvAdd(m){
+  var d=m&&m.data; if(!d) return;
+  var side=dvSide(d.content);
+  if(!side) return;
+  var key=String(d.uid||d.authorName||'')||('anon'+Math.random());
+  if(DV.seen[key]) return;                         /* 同一个账号本场只记一次 */
+  DV.seen[key]=1;
+  var row={name:d.authorName||'观众',av:d.avatarUrl||'',ts:Date.now(),side:side};
+  (side==='A'?DV.A:DV.B).push(row);
+  DV.n++;
+  flyVote(row);           /* 从侧面飞出去撞面板 */
+  render(true);
+}
+function bcConnect(){
+  if(!BC_CFG.on) return;
+  if(!BC_CFG.room){ BC.state='noroom'; return }
+  try{ BC.ws.close() }catch(e){}
+  var url='ws://'+BC_CFG.host+'/api/chat';
+  var ws;
+  try{ ws=new WebSocket(url) }catch(e){ BC.state='err'; return }
+  BC.ws=ws;
+  ws.onopen=function(){
+    BC.tries=0;
+    try{ ws.send(JSON.stringify({cmd:1,data:{roomKey:BC_CFG.room,config:{autoTranslate:false}}})) }catch(e){}
+  };
+  ws.onmessage=function(ev){
+    var m; try{ m=JSON.parse(ev.data) }catch(e){ return }
+    if(m.cmd===1||m.cmd===0){ BC.state='on'; return }
+    if(m.cmd===8){ BC.state='err'; return }
+    if(m.cmd===2) { BC.state='on'; dvAdd(m) }
+  };
+  ws.onclose=function(){ BC.state='off'; BC.ws=null; bcRetry() };
+  ws.onerror=function(){ BC.state='err' };
+}
+function bcRetry(){
+  if(!BC_CFG.on||!BC_CFG.room) return;
+  if(BC.tries++>300) return;
+  setTimeout(bcConnect, Math.min(15000, 2000+BC.tries*500));
+}
+function bcLabel(){
+  if(!BC_CFG.on) return '已关闭';
+  if(!BC_CFG.room) return '未配置房间号（?room=你的roomKey）';
+  if(BC.state==='on') return '已连接 '+BC_CFG.host;
+  if(BC.state==='err') return '连接失败（blivechat 没开？）';
+  return '连接中…';
+}
+/* A 队票：从画面左边飞进来 → 往右 → 撞面板左下；B 队对称（右边飞进来 → 往左 → 撞右下） */
+var _flyN=0;
+function flyVote(row){
+  if(_flyN>=14) return;                              /* 一次别堆太多 */
+  _flyN++;
+  var fw=$('fw'); if(!fw){ _flyN--; return }
+  var r=fw.getBoundingClientRect();
+  var W=window.innerWidth||document.documentElement.clientWidth;
+  var H=window.innerHeight||document.documentElement.clientHeight;
+  var a=row.side==='A';
+  var el=document.createElement('div');
+  el.className='fvb '+row.side.toLowerCase();
+  el.innerHTML=(row.av?'<img src="'+esc(row.av)+'" alt="" onerror="this.style.visibility=&#39;hidden&#39;">':'<img alt="">')
+    +'<b>'+esc(row.name)+'</b><em>'+row.side+' +1</em>';
+  document.body.appendChild(el);
+  var w=el.offsetWidth, h=el.offsetHeight;
+  var startX=a?-w-20:W+20;
+  var laneBase=Math.min(H-h-8, r.bottom+70);
+  var startY=laneBase+Math.random()*Math.max(0,Math.min(90,H-h-8-laneBase));
+  var hitX=(a?r.left+16+Math.random()*r.width*0.34:r.right-16-w-Math.random()*r.width*0.34);
+  var hitY=r.bottom-2-h*0.35;
+  var midX=(startX+hitX)/2;
+  var dur=780+Math.random()*260;
+  var anim=el.animate([
+    {transform:'translate('+startX+'px,'+startY+'px) scale(.8)',opacity:0,offset:0},
+    {transform:'translate('+midX+'px,'+(startY-14)+'px) scale(1)',opacity:1,offset:.42},
+    {transform:'translate('+hitX+'px,'+hitY+'px) scale(1.04)',opacity:1,offset:1}
+  ],{duration:dur,easing:'cubic-bezier(.3,.6,.2,1)',fill:'forwards'});
+  anim.onfinish=function(){
+    el.classList.add('hit');
+    try{
+      fw.classList.remove('nudge');
+      void fw.offsetWidth;
+      fw.classList.add('nudge');
+      setTimeout(function(){ fw.classList.remove('nudge') },260);
+    }catch(e){}
+    setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); _flyN-- },420);
+  };
+}
+
+var $=function(id){return document.getElementById(id)};
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+
+/* ── 数据 ── */
+function getJSON(url){
+  return fetch(url+(url.indexOf('?')<0?'?':'&')+'t='+Date.now(),{cache:'no-store'})
+    .then(function(r){return r.ok?r.json():null}).catch(function(){return null});
+}
+var IDENT_TRIES=0;
+function loadIdent(){
+  getJSON(IDENT_URL).then(function(o){
+    if(!o||!o.items){
+      /* 没拿到就过一会儿再试，别让头像一直空着 */
+      if(IDENT_TRIES++<6) setTimeout(loadIdent,8000);
+      return;
+    }
+    Object.keys(o.items).forEach(function(id){
+      var v=o.items[id]||{};
+      if(v.f&&v.g) IMAP[id]={f:v.f,g:v.g};
+    });
+    render();
+  });
+}
+/* 头像文件不一定哪一档存在（_normal / _normal_profile / 三破…），依次试，全挂了才留空 */
+function avList(id){
+  var v=IMAP[id];
+  if(!v) return [];
+  var b=THUMB+v.f+'/identities/'+v.g+'/'+id;
+  return [b+'_normal_profile.webp',b+'_normal.webp',b+'_gacksung_profile.webp',b+'_gacksung.webp'];
+}
+window.fwAvErr=function(el){
+  var list=String(el.getAttribute('data-av')||'').split('|').filter(Boolean);
+  var k=(+el.getAttribute('data-k')||0)+1;
+  if(k<list.length){ el.setAttribute('data-k',k); el.src=list[k]; return }
+  el.style.visibility='hidden';
+};
+function loadBattles(){
+  getJSON(LOG_URL).then(function(o){
+    if(o&&Array.isArray(o.battles)){
+      BATTLES=o.battles.slice().sort(function(a,b){return (b.t||0)-(a.t||0)});   /* 新→旧 */
+    }
+    render();
+  });
+}
+function loadState(){
+  getJSON(STATE_URL).then(function(o){ if(o){ STATE=o; applyLive() } });
+}
+
+/* ── 战绩统计：这个 id 在历史对局里的 胜/负/连胜 ── */
+function sideOf(b,id){
+  if((b.A||[]).some(function(x){return String(x.id)===String(id)})) return 'A';
+  if((b.B||[]).some(function(x){return String(x.id)===String(id)})) return 'B';
+  return null;
+}
+function recOf(id){
+  var w=0,l=0,i,b,side;
+  for(i=0;i<BATTLES.length;i++){
+    b=BATTLES[i]; side=sideOf(b,id);
+    if(!side) continue;
+    if(b.win!=='A'&&b.win!=='B') continue;
+    if(b.win===side) w++; else l++;
+  }
+  /* 连胜/连败：从最近一场往回数，遇到第一种结果就一直数到底 */
+  var streak=0,sk=null;
+  for(i=0;i<BATTLES.length;i++){
+    b=BATTLES[i]; side=sideOf(b,id);
+    if(!side) continue;
+    if(b.win!=='A'&&b.win!=='B') continue;
+    var won=(b.win===side);
+    if(streak===0){ streak=1; sk=won?'W':'L'; continue }
+    if((sk==='W')===won) streak++; else break;
+  }
+  var tot=w+l;
+  return {w:w,l:l,tot:tot,rate:tot?Math.round(w*100/tot):0,streak:streak,sk:sk};
+}
+
+function memberRow(p){
+  var id=p.id||'';
+  var r=recOf(id);
+  var list=avList(id);
+  var av=list.length
+    ? '<img src="'+esc(list[0])+'" data-av="'+esc(list.join('|'))+'" data-k="0" onerror="fwAvErr(this)" alt="" loading="lazy">'
+    : '<img alt="">';
+  var stCls=r.streak?(r.sk==='W'?'':'cold'):'none';
+  var stTx=r.streak?(r.streak+(r.sk==='W'?'连胜':'连败')):'未出场';
+  return '<div class="m">'+av+
+    '<div class="mi"><span class="t">'+esc(p.t||'')+'</span><span class="n">'+esc(p.s||p.t||'')+'</span></div>'+
+    '<div class="ms"><span><b class="w">'+r.w+'</b>-<b class="l">'+r.l+'</b></span>'+
+    (r.tot?'<span class="pc">'+r.rate+'%</span>':'<span class="pc">—</span>')+
+    '<span class="st '+stCls+'">'+stTx+'</span></div></div>';
+}
+
+function teamSlide(which){
+  var pd=cur()&&cur().pending;
+  var team=pd?(which==='A'?pd.A:pd.B):null;
+  var el=$(which==='A'?'slA':'slB');
+  if(!team||!team.length){
+    el.innerHTML='<div class="none">等待抽签…</div>';
+    return;
+  }
+  var list=team.slice(0,MAX_SHOW);
+  var w=0,l=0;
+  list.forEach(function(p){ var r=recOf(p.id||''); w+=r.w; l+=r.l });
+  var tot=w+l, rate=tot?Math.round(w*100/tot):0;
+  var more=team.length>MAX_SHOW?('<span style="font-size:.66rem;color:var(--mu)"> +'+(team.length-MAX_SHOW)+'</span>'):'';
+  el.innerHTML='<div class="sh"><span class="tag '+which.toLowerCase()+'">TEAM '+which+'</span><b>战绩</b>'+
+    '<span class="sum">合计 <b>'+w+'</b>胜 <b>'+l+'</b>负'+(tot?(' · 胜率 '+rate+'%'):'')+more+'</span></div>'+
+    '<div class="mlist">'+list.map(memberRow).join('')+'</div>';
+}
+
+function voteSlide(){
+  var el=$('slV');
+  var pd=cur()&&cur().pending;
+  if(!pd||!pd.A||!pd.A.length||!pd.B||!pd.B.length){
+    el.innerHTML='<div class="none">等待抽签…</div>';
+    return;
+  }
+  var v=(cur()&&cur().vote)||{};
+  /* 票数 = 手动票（控制台按钮）+ 弹幕票 */
+  var a=Math.max(0,+v.a||0)+DV.A.length, b=Math.max(0,+v.b||0)+DV.B.length, tot=a+b;
+  var pa=tot?Math.round(a*100/tot):50, pb=100-pa;
+  var lead=tot?(a>b?'观众看好 A 队':(b>a?'观众看好 B 队':'两边五五开')):'还没有人投票';
+  el.innerHTML=
+    '<div class="sh"><b>观众预测</b><span class="sum">共 <b>'+tot+'</b> 票</span></div>'+
+    '<div class="vote">'+
+      '<div class="pct"><span class="pa">'+(tot?pa:50)+'<small>%</small></span>'+
+        '<span class="pb">'+(tot?pb:50)+'<small>%</small></span></div>'+
+      '<div class="vbar"><i class="fa" style="width:'+(tot?pa:50)+'%"></i><i class="fb" style="width:'+(tot?pb:50)+'%"></i><span class="mid"></span></div>'+
+      '<div class="vfoot"><span>A 队 '+a+' 票</span><span class="lead">'+lead+'</span><span>B 队 '+b+' 票</span></div>'+
+      '<div class="vmore">弹幕：'+esc(bcLabel())+(DV.A.length+DV.B.length?('（A '+DV.A.length+' · B '+DV.B.length+'）'):'')+'</div>'+
+    '</div>';
+}
+
+/* ── 有对阵才显示：无匹配整块隐藏，来了就从上往下渐出，然后开始播报 ── */
+function cur(){ return SHOW_STATE||STATE }   /* 显示用快照（没有就用最新的） */
+function sigOf(st){
+  var p=st&&st.pending;
+  if(!p||p.judged||!p.A||!p.A.length||!p.B||!p.B.length) return '';
+  var f=function(s){ return s.map(function(x){ return x.id }).join('.') };
+  return f(p.A)+'|'+f(p.B);
+}
+/* 只在「大乱斗式 VS 加载界面」亮着的时候露脸（显示页会把 overlays.vs 发到 state 里） */
+function vsOn(){
+  var o=STATE&&STATE.overlays;
+  if(!o) return true;                              /* 老版本显示页没这个字段就不拦 */
+  return !!o.vs;
+}
+function applyLive(){
+  /* 云端快照超过 8 秒没更新 = 发布它的显示页已经关了，别继续挂着一场假对阵 */
+  if(STATE&&STATE.ts&&Date.now()-STATE.ts>8000){ stopShow(); return }
+  var sig=sigOf(STATE);                    /* 已判定 / 没对阵 → 空 */
+  if(!sig){
+    if(DV.n) dvReset('');                  /* 判定完：本场弹幕票作废 */
+    stopShow();                            /* 判决结束才退场 */
+    return;
+  }
+  SHOW_STATE=STATE;                        /* 显示用这份快照 */
+  if(LIVE){
+    if(sig!==LAST_SIG){ startShow(sig) } else { render() }   /* 换对阵重播，否则只刷数据 */
+    return;
+  }
+  /* 还没露脸：等「VS 加载界面」出现才开场；之后就一直留到判决结束 */
+  if(vsOn()) startShow(sig);
+}
+function stopShow(){
+  var wasLive=LIVE;
+  LIVE=false; LAST_SIG='';
+  if(ROLL){ clearInterval(ROLL); ROLL=null }
+  if(REVEAL_T){ clearTimeout(REVEAL_T); REVEAL_T=null }
+  stopProg();
+  try{ if(window.speechSynthesis) speechSynthesis.cancel() }catch(e){}
+  /* 还在飞的票直接收掉，别留在空屏幕上飘 */
+  [].forEach.call(document.querySelectorAll('.fvb'),function(el){ if(el.parentNode) el.parentNode.removeChild(el) });
+  _flyN=0;
+  var fw=$('fw');
+  if(!fw){ document.body.classList.remove('live'); return }
+  fw.classList.remove('reveal');
+  if(!wasLive){ document.body.classList.remove('live'); fw.classList.remove('out'); return }
+  if(HIDING) return;
+  HIDING=true;
+  fw.classList.add('out');                       /* 从下往上收 + 淡出 */
+  if(OUT_T) clearTimeout(OUT_T);
+  OUT_T=setTimeout(function(){
+    document.body.classList.remove('live');
+    fw.classList.remove('out');
+    HIDING=false; OUT_T=null;
+  },430);
+}
+function startShow(sig){
+  LIVE=true; LAST_SIG=sig||sigOf(STATE); SHOWN_AT=Date.now();
+  if(OUT_T){ clearTimeout(OUT_T); OUT_T=null }   /* 退场途中又来一场：直接打断，别停在半透明 */
+  HIDING=false;
+  var _fw=$('fw'); if(_fw) _fw.classList.remove('out');
+  if(DV.sig!==LAST_SIG) dvReset(LAST_SIG);          /* 新一场：弹幕票清零 */
+  var fw=$('fw');
+  document.body.classList.add('live');
+  SLIDE=0; render(true); startProg();
+  fw.classList.remove('reveal');
+  void fw.offsetWidth;                       /* 强制重排，动画每次都从头播 */
+  fw.classList.add('reveal');
+  if(REVEAL_T) clearTimeout(REVEAL_T);
+  REVEAL_T=setTimeout(function(){ var f=$('fw'); if(f) f.classList.remove('reveal') },2000);
+  if(ROLL){ clearInterval(ROLL); ROLL=null }
+  ROLL=setInterval(function(){ next(); announce() },CYCLE);
+  setTimeout(announce,1250);                 /* 渐出结束 → 开始播报 */
+}
+function speak(txt){
+  if(!TTS||!window.speechSynthesis) return;
+  try{
+    var u=new SpeechSynthesisUtterance(txt);
+    u.lang='zh-CN'; u.rate=1.05;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  }catch(e){}
+}
+function slideText(){
+  var pd=cur()&&cur().pending; if(!pd) return '';
+  if(SLIDE===2){
+    var v=cur().vote||{}, a=Math.max(0,+v.a||0), b=Math.max(0,+v.b||0), t=a+b;
+    var pa=t?Math.round(a*100/t):50;
+    return '观众预测：A 队 '+pa+' 百分比，B 队 '+(100-pa)+' 百分比';
+  }
+  var team=(SLIDE===0?pd.A:pd.B)||[], w=0, l=0;
+  team.forEach(function(p){ var r=recOf(p.id||''); w+=r.w; l+=r.l });
+  var names=team.map(function(p){ return p.s||p.t||'' }).slice(0,3).join('、');
+  return (SLIDE===0?'A 队':'B 队')+' 战绩：'+names+'，合计 '+w+' 胜 '+l+' 负';
+}
+function announce(){ speak(slideText()) }
+
+var LAST_RENDER='';
+function render(force){
+  /* 每 1.2 秒轮询一次，内容没变就别重建 DOM（头像不闪、进度条也不受影响） */
+  var _s=cur();
+  var key=JSON.stringify([_s&&_s.pending, _s&&_s.vote, DV.A.length, DV.B.length]);   /* 弹幕票变了也要重画 */
+  if(!force && key===LAST_RENDER) return;
+  LAST_RENDER=key;
+  var pd=cur()&&cur().pending;
+  /* 队伍人多就把舞台撑高，别把成员裁掉 */
+  var rows=Math.max(pd?(pd.A||[]).length:0, pd?(pd.B||[]).length:0);
+  rows=Math.min(rows,MAX_SHOW);
+  $('stage').style.height=(rows?Math.max(134,58+rows*44):150)+'px';
+  $('aElo').textContent=(pd&&pd.ra)?('· '+pd.ra):'';
+  $('bElo').textContent=(pd&&pd.rb)?(pd.rb+' · '):'';
+  teamSlide('A'); teamSlide('B'); voteSlide();
+  paint();
+}
+function paint(){
+  var ids=['slA','slB','slV'];
+  ids.forEach(function(id,i){ $(id).classList.toggle('on',i===SLIDE) });
+  var dots=$('dots').children;
+  [].forEach.call(dots,function(d,i){ d.classList.toggle('on',i===SLIDE) });
+}
+/* 播报进度条：按真实时间走，谁调 render() 都不会把它打回原点 */
+var PROG_T=null;
+function startProg(){
+  stopProg();
+  var el=$('progI'); if(!el) return;
+  el.style.transition='none'; el.style.width='0%';
+  void el.offsetWidth;                                  /* 先落回 0 再起跑，过渡才会真的重播 */
+  el.style.transition='width '+CYCLE+'ms linear';
+  el.style.width='100%';
+  PROG_T=setTimeout(function(){ PROG_T=null },CYCLE);
+}
+function stopProg(){
+  if(PROG_T){ clearTimeout(PROG_T); PROG_T=null }
+  var el=$('progI');
+  if(el){ el.style.transition='none'; el.style.width='0%' }
+}
+function next(){ SLIDE=(SLIDE+1)%3; paint(); startProg() }
+
+/* ── 预览：?demo=1 用假数据；?bg=1 加深色底 ── */
+(function(){
+  var q=location.search;
+  if(q.indexOf('bg=1')>=0) document.body.classList.add('solid');
+  if(q.indexOf('demo=1')>=0){
+    IMAP={}; BATTLES=[];
+    var mk=function(id,win,sideT,ts){ var o={t:ts,win:win,A:[],B:[]}; o[sideT]=[{id:id}]; return o };
+    var ids={a:'10404',b:'11211',c:'10916',d:'10101',e:'10212',f:'10310'};
+    var keys=Object.keys(ids);
+    for(var i=0;i<26;i++){
+      var k=keys[i%keys.length], winish=(i%3===0)?'B':'A';
+      BATTLES.push(mk(ids[k],winish,k==='a'||k==='c'||k==='e'?'A':'B',Date.now()-i*3600000));
+    }
+    STATE={pending:{A:[{id:ids.a,t:'良·派 厨师长',s:'良秀'},{id:ids.c,t:'蜘蛛巢 拇指 父辈',s:'良秀'},{id:ids.e,t:'炎拳事务所 幸存者',s:'良秀'}],
+                    B:[{id:ids.b,t:'脑叶公司E.G.O::泪锋之剑',s:'李箱'},{id:ids.d,t:'LCB 罪人',s:'李箱'},{id:ids.f,t:'豆豆帮 帮主',s:'李箱'}],
+                    ra:1500,rb:1633},
+           vote:{a:87,b:41}};
+    startShow();
+  }
+})();
+
+loadIdent();
+bcConnect();
+if(!DEMO && !NOPOLL){
+  loadBattles(); loadState();
+  setInterval(loadState,600);
+  setInterval(loadBattles,30000);
+}
+window.addEventListener('resize',function(){ if(LIVE) render() });
+</script>
+<script src="http://127.0.0.1:8787/overlay.js"></script>
+</body>
+</html>

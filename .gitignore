@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# 本地配置与运行产物
+bridge/config.json
+bridge/bridge.log
+bridge/supervisor.log
+bridge/bridge.pid
+bridge/rec/
+bridge/templates/*.png
+*.log
+
+# C#
+**/bin/
+**/obj/
+*.user
+*.dll
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 临时
+_*.py
+_*.png
+_*.json

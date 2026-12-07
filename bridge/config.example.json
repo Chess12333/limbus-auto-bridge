@@ -1,0 +1,274 @@
+{
+  "game": {
+    "exe": "PATH\\TO\\LimbusCompany.exe",
+    "windowProcess": "LimbusCompany.exe",
+    "windowMatch": "",
+    "windowMatchFallback": ""
+  },
+  "obs": {
+    "host": "127.0.0.1",
+    "port": 4455,
+    "password": "",
+    "source": "",
+    "useForCapture": false,
+    "switchScenes": false,
+    "scenes": {
+      "draw": "抽人",
+      "battle": "战斗",
+      "settle": "结算",
+      "intermission": "中场"
+    }
+  },
+  "bridge": {
+    "host": "127.0.0.1",
+    "port": 8787
+  },
+  "remote": {
+    "base": "http://127.0.0.1:8080/limbus",
+    "token": ""
+  },
+  "loop": {
+    "autoDraw": true,
+    "autoBattle": true,
+    "autoSettle": true,
+    "pollMs": 400,
+    "turnCooldownMs": 1500,
+    "settleTimeoutMs": 180000,
+    "maxRounds": 0,
+    "dryRun": true,
+    "cycle": true,
+    "drawWaitMs": 12000,
+    "battleIdleMs": 25000,
+    "settleWaitMs": 8000,
+    "turnIntervalMs": 2500,
+    "battleTimeoutMs": 240000,
+    "maxTurns": 20,
+    "allowBlindBattle": false
+  },
+  "vision": {
+    "matchThreshold": 0.86,
+    "downscale": 0.4,
+    "templatesDir": "templates"
+  },
+  "signals": [
+    {
+      "id": "execute",
+      "phase": "battle",
+      "templates": [
+        "开始战斗.png",
+        "开始战斗N.png",
+        "开始战斗（连续）.png"
+      ],
+      "threshold": 0.86,
+      "action": {
+        "do": "click",
+        "cooldownMs": 1500,
+        "label": "开始战斗"
+      }
+    },
+    {
+      "id": "confirmYes",
+      "phase": "confirm",
+      "templates": [
+        "重置选择Y.png"
+      ],
+      "threshold": 0.86,
+      "action": {
+        "do": "click",
+        "cooldownMs": 1000,
+        "label": "确认重置选择"
+      }
+    },
+    {
+      "id": "settle",
+      "phase": "settle",
+      "templates": [
+        "结算.png",
+        "胜利.png"
+      ],
+      "threshold": 0.86,
+      "action": null
+    }
+  ],
+  "strategy": {
+    "firstTurnDefend": false,
+    "defendTurns": [],
+    "defendEveryNTurns": 0,
+    "enterBattleByP": true
+  },
+  "defend": {
+    "slots": 7,
+    "slotX0": 0.16,
+    "slotDx": 0.098,
+    "slotY": 0.905,
+    "defenseCardX": 0.5,
+    "defenseCardY": 0.62,
+    "blankX": 0.5,
+    "blankY": 0.35,
+    "settleMs": 350
+  },
+  "overlay": {
+    "enabled": true,
+    "default": "show",
+    "fadeMs": 850,
+    "showPhases": [
+      "NONE",
+      "WAIT",
+      "BEFORE_START_STAGE",
+      "START_STAGE",
+      "START_WAVE",
+      "BEFORE_START_WAVE",
+      "BEFORE_END_WAVE",
+      "END_WAVE",
+      "BEFORE_END_STAGE",
+      "END_STAGE"
+    ],
+    "hidePhases": [
+      "START_ROUND",
+      "START_ROUND_AFTER",
+      "WAIT_COMMAND_BEFORE",
+      "WAIT_COMMAND",
+      "END_COMMAND",
+      "START_BATTLE",
+      "RUN_BATTLE",
+      "END_BATTLE",
+      "BEFORE_ROUND_END",
+      "ROUND_END",
+      "AFTER_ROUND_END",
+      "ABNORMALITY_CHOICE",
+      "STORY_AFTER_ABNORMALITY_CHOICE",
+      "AFTER_ABNORMALITY_CHOICE_AND_STORY",
+      "WAIT_USER_SELECTION"
+    ]
+  },
+  "gamestate": {
+    "host": "127.0.0.1",
+    "port": 8790,
+    "prefer": true
+  },
+  "draw": {
+    "mode": "pair",
+    "count": 1,
+    "tier": "",
+    "toggles": {
+      "dupSame": false,
+      "dupSinner": false,
+      "dupCross": false,
+      "sfx": true,
+      "bgmOn": true
+    }
+  },
+  "exec": {
+    "executor": "control"
+  },
+  "settle": {
+    "autoJudge": true,
+    "autoJudgeLoss": true,
+    "playerWinSide": "A",
+    "playerLoseSide": "B"
+  },
+  "flow": {
+    "arena": [
+      {
+        "log": "进入 PvP Arena"
+      },
+      {
+        "click": [
+          0.908,
+          0.364
+        ]
+      },
+      {
+        "wait": 2500
+      }
+    ],
+    "startBattle": [
+      {
+        "overlay": "hide"
+      },
+      {
+        "log": "开始战斗"
+      }
+    ],
+    "enterArena": [
+      {
+        "log": "Drive 页签"
+      },
+      {
+        "click": [
+          0.752,
+          0.935
+        ]
+      },
+      {
+        "wait": 1200
+      },
+      {
+        "log": "Lethe 章节"
+      },
+      {
+        "click": [
+          0.896,
+          0.352
+        ]
+      },
+      {
+        "wait": 1500
+      },
+      {
+        "log": "PvP Arena 关卡"
+      },
+      {
+        "click": [
+          0.893,
+          0.43
+        ]
+      },
+      {
+        "wait": 2500
+      }
+    ],
+    "toBattle": [
+      {
+        "log": "To Battle"
+      },
+      {
+        "click": [
+          0.88,
+          0.769
+        ]
+      },
+      {
+        "wait": 3000
+      }
+    ]
+  },
+  "pvp": {
+    "tool": "PATH/TO/LimbusLoadEncounter",
+    "letheRoot": "PATH\\TO\\BepInEx\\plugins\\Lethe",
+    "encounterId": 91000002,
+    "stageDir": "auto-arena",
+    "title": "自动化对战",
+    "chapterText": "AUTO",
+    "chapterId": 2,
+    "participantMax": 7,
+    "level": 60,
+    "turnLimit": 99
+  },
+  "teamScreen": {
+    "rows": 2,
+    "cols": 6,
+    "x0": 0.225,
+    "dx": 0.0938,
+    "y0": 0.315,
+    "dy": 0.252,
+    "toBattle": [
+      0.88,
+      0.769
+    ],
+    "clearSelection": [
+      0.895,
+      0.673
+    ]
+  }
+}

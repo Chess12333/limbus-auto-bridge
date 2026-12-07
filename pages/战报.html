@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>Limbus Stream Overlay — Battle Record</title>
+<style>
+:root{--paper:#e9e7e2;--pdim:#a7adb1;--dim:#6d7478;--line:rgba(233,231,226,.12);--line2:rgba(233,231,226,.28);--red:#cf1f2a;--gold:#c9a54c;--bg:#070809}
+*{margin:0;padding:0;box-sizing:border-box}
+s{text-decoration:none;font-style:normal}
+html,body{width:100%;height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--paper);font-family:"Microsoft YaHei","Segoe UI","Noto Sans SC",sans-serif;-webkit-font-smoothing:antialiased}
+.mono{font-family:Bahnschrift,"DIN Alternate","Consolas",monospace;font-variant-numeric:tabular-nums}
+.stage{position:absolute;inset:0;overflow:hidden}
+.bg{position:absolute;inset:0;background:radial-gradient(80% 60% at 18% -6%,#1a1e23 0,rgba(7,8,9,0) 62%),radial-gradient(60% 55% at 104% 108%,#141a1f 0,rgba(7,8,9,0) 58%),radial-gradient(120% 120% at 50% 50%,#0b0d10 30%,#050607 100%)}
+.grid{position:absolute;inset:-2px;background-image:linear-gradient(rgba(255,255,255,.028) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.028) 1px,transparent 1px);background-size:60px 60px;-webkit-mask-image:radial-gradient(120% 90% at 45% 20%,#000 20%,transparent 82%)}
+.glow{position:absolute;left:-120px;top:-160px;width:900px;height:420px;transform:rotate(-16deg);background:linear-gradient(90deg,rgba(207,31,42,.10),rgba(207,31,42,0));filter:blur(30px)}
+.frame{position:absolute;left:20px;top:16px;right:20px;bottom:16px;border:1px solid rgba(233,231,226,.10)}
+.frame:after{content:"";position:absolute;inset:7px;border:1px solid rgba(233,231,226,.035)}
+.corner{position:absolute;width:22px;height:22px;border:1px solid var(--line2)}
+.corner.tl{left:-1px;top:-1px;border-right:0;border-bottom:0}.corner.tr{right:-1px;top:-1px;border-left:0;border-bottom:0}
+.corner.bl{left:-1px;bottom:-1px;border-right:0;border-top:0}.corner.br{right:-1px;bottom:-1px;border-left:0;border-top:0}
+.ruler{position:absolute;left:15px;top:16px;bottom:16px;width:6px;opacity:.42;background-image:repeating-linear-gradient(180deg,rgba(233,231,226,.45) 0 1px,transparent 1px 12px)}
+.wrap{position:absolute;left:40px;right:40px;top:30px;bottom:26px;display:flex;flex-direction:column}
+header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:11px;flex:none}
+.brand{display:flex;align-items:center;gap:14px}
+.tag{background:var(--red);transform:skewX(-11deg);padding:5px 13px;box-shadow:0 0 24px rgba(207,31,42,.26)}
+.tag b{display:block;transform:skewX(11deg);font-size:12px;font-weight:700;letter-spacing:.20em;color:#fff}
+.cap{font-size:15px;font-weight:700;letter-spacing:.14em}
+.cap s{display:block;font-size:8px;font-weight:400;letter-spacing:.28em;color:var(--dim);margin-top:4px}
+.hr{display:flex;align-items:center;gap:20px}
+.hs{display:flex;align-items:baseline;gap:7px}
+.hs i{font-style:normal;font-size:9px;letter-spacing:.22em;color:var(--dim)}
+.hs b{font-size:13px;font-weight:400;letter-spacing:.06em}
+.sep{width:1px;height:18px;background:var(--line)}
+.sess{font-size:10px;letter-spacing:.22em;color:var(--dim)}
+.sess b{color:var(--paper);font-weight:400;letter-spacing:.08em}
+/* 记录列表：一行一场 */
+.rows{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:9px;padding-top:14px;scrollbar-width:none}
+.rows::-webkit-scrollbar{display:none}
+.row{display:flex;gap:14px;align-items:stretch;flex:1 1 auto;min-height:52px}
+.no{width:clamp(30px,2.2vw,42px);flex:none;display:flex;align-items:flex-start;padding-top:9px;font-size:10px;letter-spacing:.12em;color:var(--dim);opacity:.7}
+.band{position:relative;flex:1;min-width:0;display:flex;align-items:center;gap:clamp(14px,1.6vw,30px);border:1px solid var(--line);background:linear-gradient(90deg,rgba(233,231,226,.030),rgba(233,231,226,0) 62%);padding:clamp(11px,.95vw,17px) clamp(14px,1.2vw,22px)}
+.band:after{content:"";position:absolute;right:-1px;top:-1px;width:10px;height:10px;border-right:1px solid var(--line2);border-top:1px solid var(--line2)}
+.row.live .band{border-color:rgba(207,31,42,.5);background:linear-gradient(90deg,rgba(207,31,42,.12),rgba(233,231,226,.015) 55%,rgba(233,231,226,0))}
+/* 进行中三段：状态+时间 / 两队名字 / 策略说明 */
+.row.live .band{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"stat mid tail";align-items:center;column-gap:clamp(12px,1.2vw,24px);row-gap:9px}
+.row.live .stat{grid-area:stat;align-self:center}
+.row.live .mid{grid-area:mid}
+.row.live .tail{grid-area:tail}
+.row.live .chip{margin-top:0}
+.stat{width:clamp(96px,7.6vw,158px);flex:none;font-size:clamp(20px,1.9vw,34px);font-weight:700;letter-spacing:.10em;color:rgba(233,231,226,.40);line-height:1}
+.row.live .stat{color:var(--red);text-shadow:0 0 26px rgba(207,31,42,.35)}
+.stat s{display:block;font-family:Bahnschrift,sans-serif;font-size:9px;font-weight:400;letter-spacing:.24em;color:var(--dim);margin-top:7px}
+.mid{flex:1;min-width:0;display:flex;align-items:center;gap:clamp(12px,1.2vw,24px)}
+.tmcol{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.tmcol.r{align-items:flex-end;text-align:right}
+.mb{display:flex;flex-direction:column;gap:6px;min-width:0;max-width:100%}
+.tmcol.r .guard{text-align:right}
+.tmcol.r .mb{align-self:stretch}
+.m{display:flex;align-items:center;gap:11px;min-width:0;max-width:100%}
+.tmcol.r .m{flex-direction:row-reverse}
+.av{width:clamp(42px,3.1vw,62px);aspect-ratio:1;flex:none;object-fit:cover;object-position:top center;border:1px solid var(--line2);background:#101215}
+.av.ph{display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--dim)}
+.mi{min-width:0;display:flex;flex-direction:column;gap:4px}
+.nm{display:flex;align-items:baseline;gap:6px;min-width:0;font-size:clamp(12px,.92vw,16px);font-weight:700;letter-spacing:.03em}
+.nm b{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+/* 主头衔 / 二级头衔 各占一行 */
+.nm b.tt{display:flex;flex-direction:column;align-items:flex-start;min-width:0;max-width:100%;flex:1 1 auto;line-height:1.18}
+.nm{max-width:100%;min-width:0}
+.tmcol.r .nm b.tt{align-items:flex-end}
+.nm b.tt span{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nm s{flex:none;font-size:9px;font-weight:400;color:var(--dim);letter-spacing:.12em}
+.nm s:before{content:'·';margin-right:5px;color:var(--line2)}
+.ex{font-style:normal;font-size:9px;color:var(--dim);letter-spacing:.06em}
+.tags{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tmcol.r .tags{justify-content:flex-end}
+.chip{display:inline-block;font-family:Bahnschrift,sans-serif;font-size:9px;letter-spacing:.14em;color:var(--gold);border:1px solid rgba(201,165,76,.45);padding:0 5px;white-space:nowrap}
+.chip.b{color:#8fb6cf;border-color:rgba(143,182,207,.45)}
+.chip.c{color:#d08fa2;border-color:rgba(208,143,162,.45)}
+.guard{font-size:10px;letter-spacing:.06em;color:var(--dim);line-height:1.45;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+
+.vs{flex:none;font-size:10px;letter-spacing:.24em;color:var(--dim)}
+.tail{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:5px;min-width:clamp(78px,6vw,120px)}
+.res{font-family:Bahnschrift,sans-serif;font-size:11px;letter-spacing:.20em;border:1px solid currentColor;padding:1px 6px}
+.res.w{color:#9bd28f}.res.l{color:#e08a8a}.res.d{color:#c9c08a}
+.res.sm{font-size:9px;letter-spacing:.16em;padding:0 4px}
+
+.clock{font-size:clamp(13px,1vw,18px);letter-spacing:.12em;color:var(--paper);display:flex;align-items:baseline;gap:9px}
+.clock s{font-size:9px;letter-spacing:.22em;color:var(--dim)}
+.dl.sm{font-size:clamp(12px,.9vw,16px)}
+.dl{font-family:Bahnschrift,sans-serif;font-size:clamp(15px,1.06vw,21px);letter-spacing:.02em}
+.dl.up{color:#9bd28f}.dl.down{color:#e08a8a}.dl.zero{color:var(--dim)}
+.st2{font-family:Bahnschrift,sans-serif;font-size:9px;letter-spacing:.16em;color:var(--dim)}
+.empty{padding:40px 0;text-align:center;font-size:11px;letter-spacing:.2em;color:var(--dim)}
+/* 手动删记录：平时藏起来，鼠标进到这一行才露出来（OBS 交互窗口可用） */
+.del{position:absolute;right:0;bottom:0;width:20px;height:20px;padding:0;border:1px solid rgba(233,231,226,.18);background:rgba(7,8,9,.75);color:var(--dim);font-size:13px;line-height:1;font-family:inherit;cursor:pointer;opacity:0;transition:opacity .15s;z-index:3}
+.row:hover .del{opacity:.9}
+.del:hover{color:#e08a8a;border-color:rgba(224,138,138,.6)}
+.row.cfm .band{background:rgba(207,31,42,.10);border-color:rgba(207,31,42,.45)}
+.cfm{display:flex;align-items:center;gap:12px;font-size:11.5px;letter-spacing:.06em;color:var(--pdim)}
+.cfm b{padding:2px 10px;border:1px solid currentColor;cursor:pointer;font-weight:400;font-size:11px}
+.cfm b.yes{color:#e08a8a}
+.cfm b.no{color:var(--dim)}
+
+@media (max-width:900px){
+  .wrap{left:24px;right:24px;top:22px;bottom:20px}
+  .stat{width:clamp(70px,9vw,96px);font-size:clamp(15px,2.1vw,22px)}
+  .av{width:clamp(32px,4.4vw,46px)}
+  .nm{font-size:12px}
+  .guard{-webkit-line-clamp:1}
+  .tail{min-width:52px}
+  .rows{gap:7px}
+}
+@media (max-width:620px){
+  .frame{left:8px;top:8px;right:8px;bottom:8px}
+  .ruler{display:none}
+  .wrap{left:14px;right:14px;top:14px;bottom:14px}
+  header{padding-bottom:10px}
+  .brand{gap:8px}
+  .tag{padding:3px 8px}
+  .tag b{font-size:11px;letter-spacing:.14em}
+  .cap{font-size:13px;letter-spacing:.1em}
+  .cap s{font-size:7.5px;letter-spacing:.2em;margin-top:3px}
+  .clock{font-size:13px;gap:0}
+  .clock s{display:none}
+  .rows{gap:10px;padding-top:12px;overflow-x:hidden}
+  .row{gap:9px;flex:1 0 auto;min-height:0}
+  .no{width:20px;font-size:9.5px;letter-spacing:.04em;padding-top:12px}
+  /* 窄屏：一场两行，上行状态+时间，下行 A 队 左 / VS / B 队 右 */
+  .band{display:grid;grid-template-columns:1fr auto;grid-template-areas:"stat tail" "mid mid";align-items:center;gap:9px 8px;padding:12px 13px;align-content:center}
+  .stat{grid-area:stat;width:auto;flex:none;font-size:16px;letter-spacing:.08em}
+  .stat s{display:none}
+  .tail{grid-area:tail;flex-direction:row;align-items:center;gap:10px;min-width:0}
+  .mid{grid-area:mid;flex-direction:row;align-items:center;gap:8px}
+  .tmcol{flex:1;min-width:0;gap:0}
+  .tmcol+.tmcol{border-top:0;margin-top:0;padding-top:0}
+  .tmcol.r{align-items:flex-end;text-align:right}
+  .tmcol.r .m{flex-direction:row-reverse}
+  .m{gap:9px;align-items:center}
+  .av{width:46px}
+  .mi{gap:5px}
+  .nm{flex-direction:column;align-items:flex-start;font-size:15px;letter-spacing:0;min-width:0;gap:1px;line-height:1.22}
+  .nm s{font-size:11.5px;letter-spacing:.04em;color:var(--pdim)}
+  .nm s:before{content:none}
+  .tmcol.r .nm{align-items:flex-end}
+  .nm b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-align:inherit}
+  .nm b.tt{display:flex;-webkit-line-clamp:none;white-space:normal;overflow:visible}
+  .nm b.tt span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+  .chip{font-size:10.5px;letter-spacing:.06em;padding:1px 6px;margin-top:3px}
+  .guard{display:none}
+  .row:not(.live) .tmcol{gap:7px}
+  .vs{display:block;flex:none;font-size:11px;letter-spacing:.1em;color:var(--dim)}
+  .res{font-size:11px;padding:2px 6px;letter-spacing:.1em}
+  .res.sm{font-size:10.5px;padding:1px 6px}
+  .dl{font-size:15px}
+  .dl.sm{font-size:14.5px}
+  .st2{font-size:10.5px;letter-spacing:.06em}
+  .rows{--liveH:2}
+  /* 进行中要放策略，占两行高度 */
+  .row.live{flex:0 0 auto;max-height:none}
+  .row.live.many .av{width:46px}
+  .row.live.many .nm{font-size:15px}
+  .row.live.many .nm s{font-size:11px}
+  .row.live.many .chip{font-size:10.5px;padding:1px 6px}
+  .row.live.many .guard{font-size:11px;-webkit-line-clamp:2}
+  .row.live.many .tmcol{gap:10px}
+  .row.live.many .nm{font-size:14px}
+  .row.live.many .mb{gap:5px}
+  .row.live.many .mi{gap:3px}
+  .row.live.many .mid{gap:8px}
+  .row.live .band{padding:13px;row-gap:10px;grid-template-columns:1fr auto;grid-template-areas:"stat tail" "mid mid";align-content:center}
+  .row.live .av{width:58px}
+  .row.live .m{gap:11px}
+  .row.live .mi{gap:6px}
+  .row.live .nm{font-size:17px}
+  .row.live .nm s{font-size:12px}
+  .row.live .chip{font-size:11px;padding:2px 7px}
+  .row.live .guard{display:-webkit-box;font-size:11.5px;line-height:1.45;color:var(--pdim);margin-top:1px;-webkit-line-clamp:2}
+  .row.live .mid{gap:9px}
+  .row.live .tmcol{gap:8px}
+  .row.live .st2{font-size:11px}
+}
+/* 轮盘没停：占位块 + 扫光；揭晓时淡入上浮 */
+.mb.masked .av.roll{background:#0d1013;border:1px dashed rgba(233,231,226,.26);color:rgba(233,231,226,.55);font-size:15px;letter-spacing:0}
+.mb.masked .nm b{color:rgba(233,231,226,.40);letter-spacing:.22em}
+.mb.masked .chip{color:var(--dim);border-color:rgba(233,231,226,.22);opacity:.8}
+.mb.masked .guard.sk{height:26px;border-radius:2px;background:linear-gradient(90deg,rgba(233,231,226,.05),rgba(233,231,226,.17),rgba(233,231,226,.05));background-size:220% 100%;animation:skSweep 1.25s linear infinite}
+@keyframes skSweep{from{background-position:120% 0}to{background-position:-120% 0}}
+@keyframes rvIn{from{opacity:0;transform:translateY(7px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes rvAv{from{opacity:.15;filter:brightness(2)}to{opacity:1;filter:none}}
+.mb.rv{animation:rvIn .42s cubic-bezier(.2,.8,.2,1) both}
+.mb.rv .av{animation:rvAv .5s ease both}
+</style></head>
+<body>
+<div class="stage">
+  <div class="bg"></div><div class="grid"></div><div class="glow"></div>
+  <div class="frame"><i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i></div>
+  <div class="ruler"></div>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="tag"><b>战锤记录</b></div>
+        <div class="cap">BATTLE RECORD<s>LIMBUS COMPANY · 对战记录</s></div>
+      </div>
+      <div class="clock mono"><s>NOW</s><span id="clock">—</span></div>
+    </header>
+    <div class="rows" id="rows"><div class="empty">NO RECORDS</div></div>
+  </div>
+</div>
+<script>
+const LIVE_KEY='limbus_live_v1', LOG_KEY='limbus_log_v1', AMAP_KEY='limbus_avatar_map_v1', MAX_ROWS=5;
+const DEL_KEY='limbus_deleted_v1';   /* 手动删掉的记录：键留在这里，云端再拉也不会回来 */
+const IDENT_URL='http://127.0.0.1:8080/limbus/identities.json', THUMB='http://127.0.0.1:8080/limbus/thumb/w96/';
+const LOG_URL='http://127.0.0.1:8080/limbus/battles.json';   /* 战报也能直接读云端记录 */
+let CLOUD_LOG=[];
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function p2(n){return String(n).padStart(2,'0')}
+function fmtTime(t){if(!t)return '';const d=new Date(t);return (d.getMonth()+1)+'/'+p2(d.getDate())+' '+p2(d.getHours())+':'+p2(d.getMinutes())}
+function fmtDay(t){if(!t)return '—';const d=new Date(t);return (d.getMonth()+1)+'/'+p2(d.getDate())}
+function nameOf(x){return (x&&(x.title||x.n||x.name))||'—'}
+/* 头衔里可能还带个二级头衔（「高级定制:红派 赤红之神」）—— 用空格分开，各自占一行 */
+function titleParts(t){
+  const s=String(t==null?'':t).replace(/\s+/g,' ').trim();
+  if(!s) return [''];
+  const i=s.indexOf(' ');
+  if(i>0&&s.length-i-1>=2){
+    const a=s.slice(0,i).trim(), b=s.slice(i+1).trim();
+    if(a&&b&&b.length>=2) return [a,b];
+  }
+  return [s];
+}
+function titleHtml(t){
+  const p=titleParts(t);
+  return '<b class="tt">'+p.map(function(x){return '<span>'+esc(x)+'</span>'}).join('')+'</b>';
+}
+function sinnerOf(x){return (x&&(x.sin||x.s))||''}
+function norm(s){return String(s||'').replace(/[\s:：·・\-—()（）]/g,'').toLowerCase()}
+let BY_ID={},DC={},DCB={},BY_NAME={},SIN={},AT=0;   /* DCB：头像基址（不带后缀），用来做多档回退 */
+let prevA=[],prevB=[];   /* 上一帧谁还是「？」：用来判断谁刚揭晓 */
+const SIN_CN={yisang:'李箱',faust:'浮士德',donquixote:'堂吉诃德',ryoshu:'良秀',meursault:'默尔索',honglu:'鸿璐',heathcliff:'希斯克利夫',ishmael:'以实玛利',rodion:'罗佳',sinclair:'辛克莱',outis:'奥提斯',gregor:'格里高尔'};
+function refresh(){
+  try{BY_ID=JSON.parse(localStorage.getItem(AMAP_KEY)||'{}')||{}}catch(e){BY_ID={}}
+  AT=Date.now();
+}
+function loadIdentities(){
+  if(Object.keys(DC).length&&Date.now()-AT<600000)return;
+  fetch(IDENT_URL+'?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(o){
+    const it=(o&&o.items)||{},m={},nm={},sn={};
+    Object.keys(it).forEach(function(id){
+      const v=it[id]||{};
+      if(v.f&&v.g){
+        var base=THUMB+v.f+'/identities/'+v.g+'/'+id;
+        DCB[id]=base;
+        m[id]=base+'_normal_profile.webp';
+      }
+      if(v.n)nm[norm(v.n)]=id;
+      if(v.f)sn[id]=SIN_CN[v.f]||'';
+    });
+    if(Object.keys(m).length)DC=m;
+    BY_NAME=nm; SIN=sn;
+  }).catch(function(){});
+}
+function keyOf(b){
+  const ids=function(s){return (s||[]).map(function(x){return typeof x==='string'?x:String((x&&x.id)||'')}).sort().join(',')};
+  return String((b&&b.t)||0)+'|'+ids(b&&b.A)+'|'+ids(b&&b.B)+'|'+((b&&b.win)||'');
+}
+/* 云端对战记录：任何浏览器打开战报都能看到完整日志（不再只依赖本机 localStorage） */
+function pullCloudLog(){
+  fetch(LOG_URL+'?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(o){
+    if(o&&Array.isArray(o.battles)) CLOUD_LOG=o.battles;
+  }).catch(function(){});
+}
+function mergeLogs(){
+  let local=[];
+  try{ local=JSON.parse(localStorage.getItem(LOG_KEY)||'[]')||[] }catch(e){ local=[] }
+  const seen={}, out=[];
+  const push=function(b){
+    if(!b) return;
+    const k=keyOf(b);
+    if(seen[k]) return;
+    seen[k]=1; out.push(b);
+  };
+  local.forEach(push);
+  CLOUD_LOG.forEach(push);
+  return out;
+}
+function tombstones(){
+  try{ const a=JSON.parse(localStorage.getItem(DEL_KEY)||'[]'); return Array.isArray(a)?a:[] }catch(e){ return [] }
+}
+function deleteBattle(key){
+  try{
+    const list=JSON.parse(localStorage.getItem(LOG_KEY)||'[]')||[];
+    localStorage.setItem(LOG_KEY, JSON.stringify(list.filter(function(b){return keyOf(b)!==key})));
+    const t=tombstones(); if(t.indexOf(key)<0){ t.push(key); localStorage.setItem(DEL_KEY, JSON.stringify(t)) }
+  }catch(e){}
+}
+/* 头像文件名不一定哪一档存在（_normal_profile / _normal / 三破…），依次试，全挂了再留字母占位 */
+function avList(id,name){
+  const real=id||BY_NAME[norm(name)];
+  const base=real&&DCB[real];
+  if(base) return [base+'_normal_profile.webp',base+'_normal.webp',base+'_gacksung_profile.webp',base+'_gacksung.webp'];
+  const one=(real&&(BY_ID[real]||DC[real]))||DC[BY_NAME[norm(name)]]||'';
+  return one?[one]:[];
+}
+window.avErr=function(el){
+  const list=String(el.getAttribute('data-av')||'').split('|').filter(Boolean);
+  const k=(+el.getAttribute('data-k')||0)+1;
+  if(k<list.length){ el.setAttribute('data-k',k); el.src=list[k]; return }
+  el.style.display='none';
+};
+function av(id,name){
+  const list=avList(id,name);
+  if(list.length) return '<img class="av" alt="" src="'+esc(list[0])+'" data-av="'+esc(list.join('|'))+'" data-k="0" onerror="avErr(this)">';
+  return '<span class="av ph">'+esc(String(name||'?').slice(-1))+'</span>';
+}
+function chipHtml(st){
+  const label=st||'默认策略';
+  const cls=label==='默认策略'?'b':(label==='强化技能'?'c':'');
+  return '<span class="chip '+cls+'">'+esc(label)+'</span>';
+}
+function memberHtml(p,reveal){
+  const o=p||{};
+  const pid=o.id||BY_NAME[norm(o.n)];
+  const cls='mb'+(o.m?' masked':'')+(reveal?' rv':'');
+  if(o.m){
+    /* 轮盘还没停：只给一个占位块 */
+    return '<div class="'+cls+'"><div class="m"><span class="av ph roll">?</span>'
+      +'<div class="mi"><div class="nm"><b>？？？</b></div>'
+      +'<div class="tags"><span class="chip b">抽选中</span></div></div></div>'
+      +'<div class="guard sk"></div></div>';
+  }
+  /* 头像+名字一行，策略那句话单独占满整块宽度的一行 */
+  return '<div class="'+cls+'"><div class="m">'+av(pid,o.n)
+    +'<div class="mi"><div class="nm">'+titleHtml(o.n)+(o.s?'<s>'+esc(o.s)+'</s>':'')+'</div>'
+    +'<div class="tags">'+chipHtml(o.st)+'</div></div></div>'
+    +(o.g?'<div class="guard">'+esc(o.g)+'</div>':'')+'</div>';
+}
+function sideHtml(list,rev){
+  const h=(list||[]).map(function(p,i){return memberHtml(p,!!(rev&&rev[i]))}).join('');
+  return h||'<div class="m"><span class="av ph">?</span></div>';
+}
+function liveRow(o,idx,revA,revB){
+  const A=o.A||[], B=o.B||[];
+
+  const many=(A.length>=3||B.length>=3)?' many':'';
+  return '<div class="row live'+many+'"><span class="no mono">'+p2(idx)+'</span><div class="band">'
+    +'<div class="stat">进行中<s>LIVE</s></div>'
+    +'<div class="mid"><div class="tmcol">'+sideHtml(A,revA)+'</div><div class="vs">VS</div><div class="tmcol r">'+sideHtml(B,revB)+'</div></div>'
+    +'<div class="tail"><span class="st2">A '+(o.ra!=null?o.ra:'—')+'</span><span class="st2">B '+(o.rb!=null?o.rb:'—')+'</span>'
+    +'<span class="st2">'+esc(fmtTime(o.t||Date.now()))+'</span></div>'
+    +'</div></div>';
+}
+function doneRow(b,idx){
+  const team=function(list,res,d,mirror){
+    const arr=list||[];
+    const first=arr[0]||{};
+    const pid=first.id||BY_NAME[norm(nameOf(first))];
+    const extra=arr.length>1?(' +'+(arr.length-1)):'';
+    const tag=res==='w'?'WIN':(res==='l'?'LOSE':'DRAW');
+    const sin=first.sin||first.s||(pid&&SIN[pid])||'';
+    /* 混战：每个成员都按 1v1 的样式排一块（头像+头衔+罪犯名），只是框变高 */
+    const tags='<div class="tags"><span class="res sm '+res+'">'+tag+'</span>'
+      +'<span class="dl sm '+(d>0?'up':(d<0?'down':'zero'))+'">'+(d>0?'+':'')+d+'</span>'
+      +(extra?'<i class="ex">'+extra+'</i>':'')+'</div>';
+    const blocks=arr.map(function(x,i){
+      const pid2=x.id||BY_NAME[norm(nameOf(x))];
+      const s2=x.sin||x.s||(x.id&&SIN[x.id])||'';
+      return '<div class="mb"><div class="m">'+av(pid2,nameOf(x))
+        +'<div class="mi"><div class="nm">'+titleHtml(nameOf(x))+(s2?'<s>'+esc(s2)+'</s>':'')+'</div>'
+        +(i===0?tags:'')+'</div></div></div>';
+    }).join('');
+    return {html:'<div class="tmcol'+(mirror?' r':'')+'">'+blocks+'</div>', tag:tag, cls:res, d:d};
+  };
+  const aRes=b.win==='A'?'w':(b.win==='B'?'l':'d');
+  const bRes=b.win==='B'?'w':(b.win==='A'?'l':'d');
+  const A=team(b.A,aRes,b.dA||0,false), B=team(b.B,bRes,b.dB||0,true);
+  const dA=b.dA||0, dB=b.dB||0;
+  const k=keyOf(b);
+  return '<div class="row" data-k="'+esc(k)+'"><span class="no mono">'+p2(idx)+'</span><div class="band">'
+    +'<button class="del" type="button" title="删除这条记录">×</button>'
+    +'<div class="stat">已完成<s>FINISHED</s></div>'
+    +'<div class="mid">'+A.html+'<div class="vs">VS</div>'+B.html+'</div>'
+    +'<div class="tail"><span class="st2">'+esc(fmtTime(b.t))+'</span></div>'
+    +'</div></div>';
+}
+function render(){
+  if(hold) return;
+  if(Date.now()-AT>5000)refresh();
+  let live=null;
+  try{live=JSON.parse(localStorage.getItem(LIVE_KEY)||'null')}catch(e){}
+  const list=mergeLogs();
+  /* 只剩「工具没正常关掉（崩溃/强杀）」这一种兜底：10 分钟没刷新就当没有进行中 */
+  const liveFresh=!!live && (Date.now()-(live.t||0)<600000);
+  const hasLive=liveFresh&&!!((live.A&&live.A.length)||(live.B&&live.B.length));
+  const dead=tombstones();
+  const all=(list||[]).filter(function(b){return b.win!=='X'&&(dead.length?dead.indexOf(keyOf(b))<0:true)});
+  /* 3v3 起，进行中那一条要长高，已完成少放几场 */
+  const multi=hasLive&&Math.max((live.A||[]).length,(live.B||[]).length)>=3;
+  /* 按高度预算决定放几场：混战一场要好几块人，别把一屏撑爆 */
+  const sorted=all.slice().sort(function(a,b){return (b.t||0)-(a.t||0)});
+  const liveH=hasLive?(150+54*Math.max(((live.A||[]).length||1),((live.B||[]).length||1))):0;
+  let budget=Math.max(260,(window.innerHeight||800)-140-liveH);
+  const done=[];
+  for(let i=0;i<sorted.length&&done.length<MAX_ROWS;i++){
+    const b=sorted[i];
+    const h=30+46*Math.max((b.A||[]).length||1,(b.B||[]).length||1);
+    if(done.length&&budget-h<0) break;
+    done.push(b); budget-=h;
+  }
+  const now=new Date();
+  $('clock').textContent=(now.getMonth()+1)+'/'+p2(now.getDate())+' '+p2(now.getHours())+':'+p2(now.getMinutes())+':'+p2(now.getSeconds());
+  let revA=null,revB=null;
+  if(hasLive){
+    const mA=(live.A||[]).map(function(x){return !!(x&&x.m)});
+    const mB=(live.B||[]).map(function(x){return !!(x&&x.m)});
+    revA=mA.map(function(m,i){return !m&&prevA[i]===true});
+    revB=mB.map(function(m,i){return !m&&prevB[i]===true});
+    prevA=mA; prevB=mB;
+  }else{ prevA=[]; prevB=[]; }
+  let html='',i=1;
+  if(hasLive)html+=liveRow(live,i++,revA,revB);
+  done.forEach(function(b){html+=doneRow(b,i++)});
+  $('rows').innerHTML=html||'<div class="empty">NO RECORDS</div>';
+}
+let hold=false;   /* 正在确认删除：暂停重绘，别一秒后把确认条刷掉 */
+$('rows').addEventListener('click',function(e){
+  const del=e.target.closest('.del');
+  if(!del) return;
+  const row=del.closest('.row'); const k=row&&row.dataset.k; if(!k) return;
+  const band=row.querySelector('.band'); if(!band) return;
+  hold=true; row.classList.add('cfm');
+  band.innerHTML='<div class="cfm">删除这条记录？<b class="yes">删除</b><b class="no">取消</b></div>';
+  band.querySelector('.yes').onclick=function(ev){ ev.stopPropagation(); hold=false; deleteBattle(k); render(); };
+  band.querySelector('.no').onclick=function(ev){ ev.stopPropagation(); hold=false; row.classList.remove('cfm'); render(); };
+});
+
+refresh();loadIdentities();pullCloudLog();render();
+setInterval(pullCloudLog,20000);
+setInterval(function(){refresh();render()},1000);
+</script>
+<script src="http://127.0.0.1:8787/overlay.js"></script>
+</body></html>
