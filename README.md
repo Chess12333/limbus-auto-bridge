@@ -151,6 +151,27 @@ HTTP 线程只读字符串快照——早期版本在后台线程直接读 `Inst
 
 ---
 
+## 隐私 / 你自己的配置
+
+仓库里本机相关的信息全清掉了：
+
+- **令牌**：页面里是 `const TOKEN=""`；`server.py` 从环境变量 `LIMBUS_TOKEN` 读，**为空直接拒绝写操作**
+- **云端地址**：一律换成 `127.0.0.1:8080`
+- **本机路径**：不写死，走 `LIMBUS_GAME_DIR` 环境变量或 `config.json`
+- **构建产物**：`bin/` `obj/` `dist/` 已忽略
+
+要自己填的：
+
+| 要填的 | 在哪 |
+|---|---|
+| 游戏目录 | 环境变量 `LIMBUS_GAME_DIR`（编译插件 / ApiDump 用） |
+| 桥的配置 | 复制 `bridge/config.example.json` 为 `config.json` |
+| Lethe 目录 | `config.json` 的 `pvp.letheRoot` |
+| LimbusLoadEncounter 路径 | `config.json` 的 `pvp.tool` |
+| 云端令牌 | 页面里的 `TOKEN` + 服务端 `LIMBUS_TOKEN` |
+
+---
+
 ## 致谢
 
 - AALC — 战斗驱动（P+Enter / 守备）的思路来源

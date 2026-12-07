@@ -97,7 +97,7 @@ P+Enter 不需要任何模板。只有"识别到某画面才动手"的行为才�
 
 ## 注意
 
-* 游戏必须用 **Lethe Launcher** 启动的那个（`E:\lethe company`），mod 才生效。
+* 游戏必须用 **Lethe Launcher** 启动的那个（Lethe 版目录），mod 才生效。
 * LimbusPvP 排位只允许 Lethe + LimbusPvP；打排位前把
   EnemyActionConfigurator / MirrorPvp / Execution 挪出 `BepInEx\plugins`。
 * 装完新插件要重启游戏才会加载。
@@ -166,7 +166,7 @@ P+Enter 不需要任何模板。只有"识别到某画面才动手"的行为才�
     dotnet build
 
 **部署**：把 `bin/Debug/LimbusAutoBridge.dll` 复制到
-`E:\lethe company\BepInEx\plugins\`，重启游戏。
+游戏目录下的 `BepInEx\plugins\`，重启游戏。
 
 **取数据**：
 

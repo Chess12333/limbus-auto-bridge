@@ -13,7 +13,9 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <GameDir>E:\lethe company</GameDir>
+    <!-- 游戏安装目录。优先级：-p:GameDir=... > 环境变量 LIMBUS_GAME_DIR > 下面这个占位 -->
+    <GameDir Condition="'$(LIMBUS_GAME_DIR)' != ''">$(LIMBUS_GAME_DIR)</GameDir>
+    <GameDir Condition="'$(GameDir)' == ''">C:\Path\To\Limbus Company</GameDir>
     <BepCore>$(GameDir)\BepInEx\core</BepCore>
     <Interop>$(GameDir)\BepInEx\interop</Interop>
   </PropertyGroup>

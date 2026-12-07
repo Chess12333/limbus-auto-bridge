@@ -5,7 +5,7 @@
     python pvp.py --enemies 10101 --title "第 3 场"
     python pvp.py --list                        看可选人格（前 30 个）
 
-底层调的是 LimbusLoadEncounter 的 CLI（D:/lethe mod/LimbusLoadEncounter）。
+底层调的是 LimbusLoadEncounter 的 CLI（路径在 config.json 的 pvp.tool 里配）。
 产物落在 Lethe 的 mods/edit-your-bettles-more-easily-beta/custom_encounters/。
 """
 from __future__ import annotations
@@ -28,8 +28,8 @@ def load_cfg():
 def tool_cfg(cfg):
     p = cfg.get("pvp", {}) or {}
     return {
-        "tool": p.get("tool", "D:/lethe mod/LimbusLoadEncounter"),
-        "letheRoot": p.get("letheRoot", r"E:\lethe company\BepInEx\plugins\Lethe"),
+        "tool": p.get("tool") or os.environ.get("LIMBUS_LLE_TOOL", ""),
+        "letheRoot": p.get("letheRoot") or os.environ.get("LIMBUS_LETHE_ROOT", ""),
         "encounterId": int(p.get("encounterId", 91000001)),
         "stageDir": p.get("stageDir", "pvp-arena"),
         "title": p.get("title", "PvP Arena"),

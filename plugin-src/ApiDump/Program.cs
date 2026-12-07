@@ -6,8 +6,17 @@ class Program
 
     static void Main(string[] args)
     {
-        var interop = @"E:\lethe company\BepInEx\interop";
-        var core = @"E:\lethe company\BepInEx\core";
+        // 游戏目录：环境变量 LIMBUS_GAME_DIR，或命令行第一个参数 --game <dir>
+        var gameDir = Environment.GetEnvironmentVariable("LIMBUS_GAME_DIR");
+        var gi = Array.IndexOf(args, "--game");
+        if (gi >= 0 && args.Length > gi + 1) gameDir = args[gi + 1];
+        if (string.IsNullOrWhiteSpace(gameDir))
+        {
+            Console.Error.WriteLine("需要游戏目录：设置 LIMBUS_GAME_DIR 环境变量，或传 --game <dir>");
+            return;
+        }
+        var interop = Path.Combine(gameDir, "BepInEx", "interop");
+        var core = Path.Combine(gameDir, "BepInEx", "core");
         var runtime = @"C:\Program Files\dotnet\shared\Microsoft.NETCore.App\6.0.36";
 
         var paths = new List<string>();
