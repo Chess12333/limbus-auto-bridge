@@ -31,3 +31,5 @@ _*.png
 _*.json
 
 dist/
+
+_*.sh
